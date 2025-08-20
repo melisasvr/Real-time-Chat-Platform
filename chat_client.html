@@ -1,0 +1,755 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Real-time Chat Platform</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+        }
+    
+        .chat-container {
+            background: white;
+            width: 100vw;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+    
+        .chat-header {
+            background: linear-gradient(90deg, #667eea, #764ba2);
+            color: white;
+            padding: 20px;
+            text-align: center;
+            position: relative;
+        }
+
+        .history-button {
+            position: absolute;
+            top: 50%;
+            left: 20px;
+            transform: translateY(-50%);
+            background: rgba(255, 255, 255, 0.2);
+            color: white;
+            border: 2px solid rgba(255, 255, 255, 0.3);
+            border-radius: 8px;
+            padding: 8px 15px;
+            cursor: pointer;
+            font-size: 14px;
+            transition: all 0.3s ease;
+            backdrop-filter: blur(10px);
+        }
+
+        .history-button:hover {
+            background: rgba(255, 255, 255, 0.3);
+            border-color: rgba(255, 255, 255, 0.5);
+            transform: translateY(-50%) scale(1.05);
+        }
+
+        .history-panel {
+            position: absolute;
+            top: 100%;
+            left: 20px;
+            width: 300px;
+            max-height: 400px;
+            background: white;
+            border-radius: 10px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            z-index: 1000;
+            display: none;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .history-panel.show {
+            display: flex;
+        }
+
+        .history-header {
+            background: #f8f9fa;
+            padding: 15px;
+            border-bottom: 1px solid #e1e5e9;
+            font-weight: bold;
+            color: #2d3436;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .clear-history-btn {
+            background: #ff4757;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            padding: 5px 10px;
+            font-size: 12px;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+
+        .clear-history-btn:hover {
+            background: #ff3742;
+        }
+
+        .history-content {
+            flex: 1;
+            overflow-y: auto;
+            padding: 10px;
+            max-height: 300px;
+        }
+
+        .history-item {
+            margin-bottom: 10px;
+            padding: 8px;
+            background: #f8f9fa;
+            border-radius: 6px;
+            font-size: 12px;
+            border-left: 3px solid #667eea;
+        }
+
+        .history-timestamp {
+            color: #666;
+            font-size: 10px;
+            margin-bottom: 2px;
+        }
+
+        .history-message {
+            color: #2d3436;
+        }
+
+        .no-history {
+            text-align: center;
+            color: #666;
+            font-style: italic;
+            padding: 20px;
+        }
+    
+        .connection-status {
+            position: absolute;
+            top: 50%;
+            right: 20px;
+            transform: translateY(-50%);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 14px;
+        }
+    
+        .status-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: #ff4757;
+            transition: background 0.3s;
+        }
+    
+        .status-dot.connected {
+            background: #2ed573;
+        }
+    
+        .login-section {
+            padding: 30px;
+            text-align: center;
+        }
+    
+        .login-section input, .login-section button {
+            margin: 10px;
+            padding: 12px;
+            font-size: 16px;
+            border: 2px solid #e1e5e9;
+            border-radius: 8px;
+            outline: none;
+        }
+    
+        .login-section input {
+            width: 200px;
+        }
+    
+        .login-section button {
+            background: linear-gradient(90deg, #667eea, #764ba2);
+            color: white;
+            border: none;
+            cursor: pointer;
+            transition: transform 0.2s;
+        }
+    
+        .login-section button:hover {
+            transform: translateY(-2px);
+        }
+    
+        .chat-main {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+        }
+    
+        .messages {
+            flex: 1;
+            padding: 20px;
+            overflow-y: auto;
+            background: #f8f9fa;
+        }
+    
+        .message {
+            margin-bottom: 15px;
+            padding: 12px;
+            border-radius: 12px;
+            max-width: 70%;
+            word-wrap: break-word;
+            animation: slideIn 0.3s ease-out;
+        }
+    
+        @keyframes slideIn {
+            from {
+                opacity: 0;
+                transform: translateY(20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+    
+        .message.own {
+            background: linear-gradient(90deg, #667eea, #764ba2);
+            color: white;
+            margin-left: auto;
+        }
+    
+        .message.other {
+            background: white;
+            border: 2px solid #e1e5e9;
+        }
+    
+        .message.system {
+            background: #ffeaa7;
+            color: #2d3436;
+            text-align: center;
+            margin: 10px auto;
+            max-width: 50%;
+            font-style: italic;
+        }
+    
+        .message-header {
+            font-size: 12px;
+            opacity: 0.8;
+            margin-bottom: 5px;
+        }
+    
+        .message-content {
+            font-size: 14px;
+        }
+    
+        .input-section {
+            padding: 20px;
+            background: white;
+            border-top: 1px solid #e1e5e9;
+            display: flex;
+            gap: 10px;
+            align-items: flex-end;
+            position: relative;
+        }
+    
+        .emoji-picker {
+            position: absolute;
+            bottom: 70px;
+            right: 80px;
+            background: white;
+            border: 2px solid #e1e5e9;
+            border-radius: 15px;
+            padding: 15px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+            display: none;
+            grid-template-columns: repeat(8, 1fr);
+            gap: 8px;
+            z-index: 1000;
+            max-height: 200px;
+            overflow-y: auto;
+        }
+    
+        .emoji-picker.show {
+            display: grid;
+        }
+    
+        .emoji-btn {
+            background: none;
+            border: none;
+            font-size: 20px;
+            cursor: pointer;
+            padding: 8px;
+            border-radius: 8px;
+            transition: background 0.2s;
+            width: 40px;
+            height: 40px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+    
+        .emoji-btn:hover {
+            background: #f1f2f6;
+            transform: scale(1.1);
+        }
+    
+        .emoji-toggle {
+            padding: 12px;
+            background: #f8f9fa;
+            border: 2px solid #e1e5e9;
+            border-radius: 50%;
+            cursor: pointer;
+            font-size: 18px;
+            transition: all 0.2s;
+            width: 45px;
+            height: 45px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+    
+        .emoji-toggle:hover {
+            background: #667eea;
+            color: white;
+            transform: scale(1.05);
+        }
+    
+        .message-input {
+            flex: 1;
+            padding: 12px;
+            border: 2px solid #e1e5e9;
+            border-radius: 25px;
+            outline: none;
+            font-size: 14px;
+        }
+    
+        .message-input:focus {
+            border-color: #667eea;
+        }
+    
+        .send-btn {
+            padding: 12px 20px;
+            background: linear-gradient(90deg, #667eea, #764ba2);
+            color: white;
+            border: none;
+            border-radius: 25px;
+            cursor: pointer;
+            transition: transform 0.2s;
+        }
+    
+        .send-btn:hover {
+            transform: scale(1.05);
+        }
+    
+        .hidden {
+            display: none;
+        }
+    
+        .typing-indicator {
+            font-style: italic;
+            color: #888;
+            padding: 10px;
+            text-align: center;
+        }
+    </style>
+</head>
+<body>
+    <div class="chat-container">
+        <div class="chat-header">
+            <button class="history-button" onclick="toggleHistory()">📜 History</button>
+            <div class="history-panel" id="historyPanel">
+                <div class="history-header">
+                    Chat History
+                    <button class="clear-history-btn" onclick="clearHistory()">Clear</button>
+                </div>
+                <div class="history-content" id="historyContent">
+                    <div class="no-history">No chat history found</div>
+                </div>
+            </div>
+            <h1>Real-time Chat Platform</h1>
+            <div class="connection-status">
+                <div class="status-dot" id="statusDot"></div>
+                <span id="statusText">Disconnected</span>
+            </div>
+        </div>
+
+        <div class="login-section" id="loginSection">
+            <h2>Join the Chat</h2>
+            <div>
+                <input type="text" id="usernameInput" placeholder="Enter your username" maxlength="20">
+                <input type="text" id="roomInput" placeholder="Room ID (optional)" maxlength="20">
+                <br>
+                <button onclick="joinChat()">Join Chat</button>
+            </div>
+        </div>
+
+        <div class="chat-main hidden" id="chatMain">
+            <div class="messages" id="messages"></div>
+            <div class="input-section">
+                <div class="emoji-picker" id="emojiPicker"></div>
+                <button class="emoji-toggle" onclick="toggleEmojiPicker()">😊</button>
+                <input type="text" id="messageInput" class="message-input" placeholder="Type your message... 😊" maxlength="500">
+                <button class="send-btn" onclick="sendMessage()">Send</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let socket = null;
+        let username = '';
+        let currentRoom = '';
+        let isConnected = false;
+        let emojiPickerVisible = false;
+        let historyPanelVisible = false;
+
+        const emojis = [
+            '😊', '😂', '🤣', '😍', '🥰', '😘', '😋', '😎',
+            '🤔', '😴', '🙄', '😅', '🤗', '🤭', '😉', '😌',
+            '👍', '👎', '👏', '🙌', '👋', '🤝', '✌️', '🤞',
+            '❤️', '💜', '💙', '💚', '💛', '🧡', '🤍', '🖤',
+            '🔥', '⭐', '✨', '💫', '⚡', '💥', '💯', '✅',
+            '❌', '⚠️', '💡', '🎉', '🎊', '🎈', '🎁', '🏆',
+            '🌟', '🌈', '☀️', '🌙', '⭐', '☁️', '🌊', '🌸',
+            '🍕', '🍔', '🍟', '🌮', '🍰', '🍪', '☕', '🥤'
+        ];
+
+        // Personal chat history management
+        function saveMessageToHistory(message, type, timestamp) {
+            if (!username) return;
+            
+            const historyKey = `chat_history_${username}`;
+            let history = JSON.parse(localStorage.getItem(historyKey) || '[]');
+            
+            // Add new message to history
+            history.push({
+                message: message,
+                type: type,
+                timestamp: timestamp,
+                room: currentRoom
+            });
+            
+            // Keep only last 50 messages to prevent storage overflow
+            if (history.length > 50) {
+                history = history.slice(-50);
+            }
+            
+            localStorage.setItem(historyKey, JSON.stringify(history));
+            updateHistoryDisplay();
+        }
+
+        function loadUserHistory() {
+            if (!username) return [];
+            
+            const historyKey = `chat_history_${username}`;
+            return JSON.parse(localStorage.getItem(historyKey) || '[]');
+        }
+
+        function updateHistoryDisplay() {
+            const historyContent = document.getElementById('historyContent');
+            const history = loadUserHistory();
+            
+            if (history.length === 0) {
+                historyContent.innerHTML = '<div class="no-history">No chat history found</div>';
+                return;
+            }
+            
+            let historyHTML = '';
+            // Show last 20 messages in reverse order (most recent first)
+            const recentHistory = history.slice(-20).reverse();
+            
+            recentHistory.forEach(item => {
+                const date = new Date(item.timestamp);
+                const timeString = date.toLocaleString();
+                
+                historyHTML += `
+                    <div class="history-item">
+                        <div class="history-timestamp">${timeString} (Room: ${item.room || 'general'})</div>
+                        <div class="history-message">${item.message}</div>
+                    </div>
+                `;
+            });
+            
+            historyContent.innerHTML = historyHTML;
+        }
+
+        function toggleHistory() {
+            const historyPanel = document.getElementById('historyPanel');
+            historyPanelVisible = !historyPanelVisible;
+            
+            if (historyPanelVisible) {
+                historyPanel.classList.add('show');
+                updateHistoryDisplay();
+            } else {
+                historyPanel.classList.remove('show');
+            }
+        }
+
+        function clearHistory() {
+            if (!username) return;
+            
+            if (confirm('Are you sure you want to clear your chat history?')) {
+                const historyKey = `chat_history_${username}`;
+                localStorage.removeItem(historyKey);
+                updateHistoryDisplay();
+            }
+        }
+
+        // Close history panel when clicking outside
+        document.addEventListener('click', function(event) {
+            const historyPanel = document.getElementById('historyPanel');
+            const historyButton = document.querySelector('.history-button');
+            const emojiPicker = document.getElementById('emojiPicker');
+            const emojiToggle = document.querySelector('.emoji-toggle');
+            
+            // Close history panel
+            if (!historyPanel.contains(event.target) && event.target !== historyButton) {
+                historyPanel.classList.remove('show');
+                historyPanelVisible = false;
+            }
+            
+            // Close emoji picker
+            if (!emojiPicker.contains(event.target) && event.target !== emojiToggle) {
+                emojiPicker.classList.remove('show');
+                emojiPickerVisible = false;
+            }
+        });
+
+        function initializeEmojiPicker() {
+            const emojiPicker = document.getElementById('emojiPicker');
+            emojis.forEach(emoji => {
+                const button = document.createElement('button');
+                button.classList.add('emoji-btn');
+                button.textContent = emoji;
+                button.onclick = () => insertEmoji(emoji);
+                emojiPicker.appendChild(button);
+            });
+        }
+
+        function toggleEmojiPicker() {
+            const emojiPicker = document.getElementById('emojiPicker');
+            emojiPickerVisible = !emojiPickerVisible;
+            
+            if (emojiPickerVisible) {
+                emojiPicker.classList.add('show');
+            } else {
+                emojiPicker.classList.remove('show');
+            }
+        }
+
+        function insertEmoji(emoji) {
+            const messageInput = document.getElementById('messageInput');
+            const currentValue = messageInput.value;
+            const cursorPos = messageInput.selectionStart;
+            
+            const newValue = currentValue.slice(0, cursorPos) + emoji + currentValue.slice(cursorPos);
+            messageInput.value = newValue;
+            
+            messageInput.focus();
+            messageInput.setSelectionRange(cursorPos + emoji.length, cursorPos + emoji.length);
+            
+            toggleEmojiPicker();
+        }
+
+        function updateConnectionStatus(connected) {
+            isConnected = connected;
+            const statusDot = document.getElementById('statusDot');
+            const statusText = document.getElementById('statusText');
+            
+            if (connected) {
+                statusDot.classList.add('connected');
+                statusText.textContent = 'Connected';
+            } else {
+                statusDot.classList.remove('connected');
+                statusText.textContent = 'Disconnected';
+            }
+        }
+
+        function addMessage(message, type = 'other') {
+            const messagesDiv = document.getElementById('messages');
+            const messageDiv = document.createElement('div');
+            messageDiv.classList.add('message', type);
+            
+            let content = '';
+            
+            if (type === 'system') {
+                content = `<div class="message-content">${message.message}</div>`;
+            } else {
+                const timestamp = new Date(message.timestamp).toLocaleTimeString();
+                content = `
+                    <div class="message-header">${message.username} • ${timestamp}</div>
+                    <div class="message-content">${message.message}</div>
+                `;
+                
+                // Save to personal history (only chat messages, not system messages)
+                if (type === 'own') {
+                    saveMessageToHistory(`You: ${message.message}`, 'own', message.timestamp);
+                } else if (type === 'other') {
+                    saveMessageToHistory(`${message.username}: ${message.message}`, 'other', message.timestamp);
+                }
+            }
+            
+            messageDiv.innerHTML = content;
+            messagesDiv.appendChild(messageDiv);
+            messagesDiv.scrollTop = messagesDiv.scrollHeight;
+        }
+
+        function connectWebSocket() {
+            try {
+                socket = new WebSocket('ws://localhost:8765');
+                
+                socket.onopen = function(event) {
+                    updateConnectionStatus(true);
+                    console.log('Connected to chat server');
+                    // Always show login section first - no auto sign-in
+                };
+                
+                socket.onmessage = function(event) {
+                    const data = JSON.parse(event.data);
+                    console.log('Received:', data);
+                    
+                    switch(data.type) {
+                        case 'system':
+                            addMessage(data, 'system');
+                            break;
+                        
+                        case 'room_joined':
+                            currentRoom = data.room_id;
+                            addMessage({
+                                message: `Joined room: ${data.room_name}`,
+                                timestamp: data.timestamp
+                            }, 'system');
+                            break;
+                        
+                        case 'user_joined':
+                            addMessage({
+                                message: `${data.username} joined the room`,
+                                timestamp: data.timestamp
+                            }, 'system');
+                            break;
+                        
+                        case 'chat_message':
+                            addMessage(data, 'other');
+                            break;
+                        
+                        case 'message_history':
+                            // For new users, don't load server history - keep chat blank
+                            // Only show their personal history when they click the history button
+                            console.log('Server message history received but ignored for clean start');
+                            break;
+                        
+                        case 'error':
+                            addMessage(data, 'system');
+                            break;
+                    }
+                };
+                
+                socket.onclose = function(event) {
+                    updateConnectionStatus(false);
+                    console.log('Disconnected from chat server');
+                    
+                    setTimeout(() => {
+                        if (!isConnected) {
+                            console.log('Attempting to reconnect...');
+                            connectWebSocket();
+                        }
+                    }, 3000);
+                };
+                
+                socket.onerror = function(error) {
+                    console.error('WebSocket error:', error);
+                    updateConnectionStatus(false);
+                };
+                
+            } catch (error) {
+                console.error('Failed to connect:', error);
+                updateConnectionStatus(false);
+            }
+        }
+
+        function joinChat() {
+            const inputUsername = document.getElementById('usernameInput').value.trim();
+            const roomId = document.getElementById('roomInput').value.trim() || 'general';
+            
+            if (!inputUsername) {
+                alert('Please enter a username');
+                return;
+            }
+            
+            if (!isConnected) {
+                alert('Not connected to server. Please wait...');
+                return;
+            }
+            
+            username = inputUsername;
+            // Don't store username in localStorage - require fresh sign-in each time
+            
+            socket.send(JSON.stringify({
+                type: 'join_room',
+                room_id: roomId,
+                username: username
+            }));
+            
+            document.getElementById('loginSection').classList.add('hidden');
+            document.getElementById('chatMain').classList.remove('hidden');
+            
+            document.getElementById('messageInput').focus();
+        }
+
+        function sendMessage() {
+            const messageInput = document.getElementById('messageInput');
+            const message = messageInput.value.trim();
+            
+            if (!message || !isConnected) {
+                return;
+            }
+            
+            const timestamp = new Date().toISOString();
+            
+            socket.send(JSON.stringify({
+                type: 'chat_message',
+                username: username,
+                message: message
+            }));
+            
+            addMessage({
+                username: 'You',
+                message: message,
+                timestamp: timestamp
+            }, 'own');
+            
+            messageInput.value = '';
+        }
+
+        document.getElementById('messageInput').addEventListener('keypress', function(event) {
+            if (event.key === 'Enter') {
+                sendMessage();
+            }
+        });
+
+        document.getElementById('usernameInput').addEventListener('keypress', function(event) {
+            if (event.key === 'Enter') {
+                document.getElementById('roomInput').focus();
+            }
+        });
+
+        document.getElementById('roomInput').addEventListener('keypress', function(event) {
+            if (event.key === 'Enter') {
+                joinChat();
+            }
+        });
+
+        connectWebSocket();
+        initializeEmojiPicker();
+    </script>
+</body>
+</html>
